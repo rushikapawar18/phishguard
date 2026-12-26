@@ -1,0 +1,4 @@
+history.db
+model.joblib
+__pycache__/
+.env

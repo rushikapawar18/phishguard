@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Email Spam Classifier</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(160deg,#e6f6f9,#c3ecf2);color:#222;font:16px/1.5 "Segoe UI",Arial,sans-serif}
+header{background:#eef5fb;text-align:center;padding:12px;box-shadow:0 2px 10px #0002}h1{margin:0;color:#2e75b6}
+main{max-width:1100px;margin:auto;padding:24px 16px}
+.card{background:#fff;border-radius:14px;padding:20px;box-shadow:0 6px 18px #0001;margin-bottom:24px;min-width:0}
+h2{margin:0 0 12px;font-size:20px;text-align:center;font-weight:500}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+input{width:100%;padding:8px 12px;border:1px solid #ccd;border-radius:6px;font:inherit}
+.row button{border:0;border-radius:30px;padding:13px;font:700 15px inherit;color:#fff;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.row+.row,#status{margin-bottom:24px}.stat b{display:block;font-size:32px}.stat{margin:0;background:#f1f3f6}
+.mail{border-bottom:1px solid #dde;padding:10px 0;overflow-wrap:anywhere}.bad{color:#b83730}.good{color:#437c3c}
+</style></head><body>
+<header><h1>✉ Email Spam Classifier</h1></header>
+<main>
+<section class="card"><h2>Email Credentials</h2><div class="row">
+<label>Email<input id="email" type="email" autocomplete="username"></label>
+<label>App password<input id="password" type="password" autocomplete="off"></label>
+<label>IMAP Server<input id="server" value="imap.gmail.com"></label>
+</div></section>
+<div class="row">
+<button id="scan" style="background:#2b66d1">🔍 Check Inbox for Spam</button>
+<button id="ham" style="background:#437c3c" disabled>📥 View Inbox Emails</button>
+<button id="spam" style="background:#eeac45;color:#222" disabled>❗ View Spam Emails</button>
+<button id="del" style="background:#b83730" disabled>🗑 Delete All Spam</button>
+</div>
+<div id="status" role="status"></div>
+<div class="row">
+<div class="card stat"><b id="total">0</b>Total Emails</div>
+<div class="card stat"><b id="nspam" class="bad">0</b>Spam Detected</div>
+<div class="card stat"><b id="nham" class="good">0</b>Ham (Safe)</div>
+</div>
+<section class="card" id="list" hidden></section>
+<p><a href="/check">Check a single email or .eml file</a></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let mails=[],validity="",creds={};
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;e.className=cls||"";return e};
+async function api(url,body){
+ const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+function counts(){
+ const n=mails.filter(m=>m.spam).length;
+ $("total").textContent=mails.length;$("nspam").textContent=n;$("nham").textContent=mails.length-n;
+ $("del").disabled=!n;$("ham").disabled=$("spam").disabled=!mails.length}
+function show(spam){
+ const items=mails.filter(m=>m.spam===spam);
+ $("list").hidden=false;$("list").replaceChildren(el("h2",spam?"Spam Emails":"Inbox Emails"));
+ for(const m of items){const d=el("div","","mail");
+  d.append(el("b",m.subject),el("div",m.sender),el("div",m.verdict+(m.reasons.length?": "+m.reasons.join("; "):""),spam?"bad":"good"));
+  $("list").append(d)}
+ if(!items.length)$("list").append(el("p","No emails in this group."))}
+async function run(message,task){
+ $("status").textContent=message;document.querySelectorAll("button").forEach(b=>b.disabled=true);
+ try{await task()}catch(e){$("status").textContent=e.message}
+ $("scan").disabled=false;counts()}
+$("scan").onclick=()=>run("Scanning the latest 50 emails…",async()=>{
+ mails=[];$("list").hidden=true;
+ creds={email:$("email").value,password:$("password").value,server:$("server").value};
+ ({mails,validity}=await api("/api/scan",creds));$("status").textContent="Scan complete."});
+$("ham").onclick=()=>show(false);
+$("spam").onclick=()=>show(true);
+$("del").onclick=()=>{
+ show(true);
+ setTimeout(()=>{
+  const uids=mails.filter(m=>m.spam).map(m=>m.uid);
+  if(!confirm("Move "+uids.length+" emails listed as spam to Trash?"))return;
+  run("Moving to Trash…",async()=>{
+   await api("/api/delete",{...creds,uids,validity});
+   mails=mails.filter(m=>!m.spam);$("list").hidden=true;$("status").textContent=uids.length+" emails moved to Trash."})},100)};
+</script>
+</body></html>
