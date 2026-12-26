@@ -8,6 +8,15 @@ Open http://127.0.0.1:5000
 
 Inbox scan: turn on 2-Step Verification in your Google account, create an App password, and use it here (not your normal password). Delete moves mail to Trash. Run locally only.
 
+## How to use the inbox scanner
+1. Turn on 2-Step Verification in your Google Account.
+2. Go to https://myaccount.google.com/apppasswords and create an app password.
+3. Run `python app.py` and open http://127.0.0.1:5000
+4. Email: enter your full Gmail address.
+5. App password: enter the 16-character app password, not your normal Gmail password.
+6. IMAP Server: imap.gmail.com
+7. Click "Check Inbox for Spam".
+
 ## Architecture
 Email (pasted or .eml) -> Flask -> (1) TF-IDF + Logistic Regression spam score
 (2) rule-based phishing checks on text, sender and links -> verdict -> SQLite history
